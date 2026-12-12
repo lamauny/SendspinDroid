@@ -23,6 +23,7 @@ import android.os.Process
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.media3.common.MediaItem
@@ -2555,6 +2556,11 @@ class PlaybackService : MediaLibraryService() {
 
         val am = audioManager ?: return
 
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            requestAudioFocusLegacy(am)
+            return
+        }
+
         if (audioFocusRequest == null) {
             val audioAttributes = AndroidAudioAttributes.Builder()
                 .setUsage(AndroidAudioAttributes.USAGE_MEDIA)
@@ -2576,6 +2582,33 @@ class PlaybackService : MediaLibraryService() {
         }
 
         val result = am.requestAudioFocus(audioFocusRequest!!)
+        onAudioFocusRequestResult(result)
+    }
+
+    /**
+     * API 24-25: AudioFocusRequest does not exist. The legacy call takes the
+     * same listener; before API 26 the system never ducks on its own, so the
+     * "can duck" losses already reach the listener, as setWillPauseWhenDucked
+     * asks for on API 26+.
+     */
+    @Suppress("DEPRECATION")
+    private fun requestAudioFocusLegacy(am: AudioManager) {
+        val result = am.requestAudioFocus(
+            legacyFocusListener,
+            AudioManager.STREAM_MUSIC,
+            AudioManager.AUDIOFOCUS_GAIN
+        )
+        onAudioFocusRequestResult(result)
+    }
+
+    /** Focus listener for API 24-25, held so abandon gets the same instance. */
+    private val legacyFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        mainHandler.post {
+            handleAudioFocusChange(focusChange)
+        }
+    }
+
+    private fun onAudioFocusRequestResult(result: Int) {
         hasAudioFocus = (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
         Log.i(FOCUS_TAG, "focus requested: ${if (hasAudioFocus) "granted" else "denied"}")
         if (hasAudioFocus) {
@@ -2613,9 +2646,15 @@ class PlaybackService : MediaLibraryService() {
         // interruption (un-mute, resume after a call). The gain abandons instead.
         if (transientFocusLoss != null) return
 
-        audioFocusRequest?.let { request ->
-            audioManager?.abandonAudioFocusRequest(request)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            @Suppress("DEPRECATION")
+            audioManager?.abandonAudioFocus(legacyFocusListener)
             Log.i(FOCUS_TAG, "focus abandoned")
+        } else {
+            audioFocusRequest?.let { request ->
+                audioManager?.abandonAudioFocusRequest(request)
+                Log.i(FOCUS_TAG, "focus abandoned")
+            }
         }
         hasAudioFocus = false
     }
@@ -2733,12 +2772,13 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         becomingNoisyReceiver = receiver
-        // System-protected broadcast; not exported (constant value is inert on
-        // API < 33, the 3-arg overload exists since API 26).
-        registerReceiver(
+        // System-protected broadcast; not exported. ContextCompat picks the
+        // 2-arg overload below API 26 (the 3-arg one does not exist there).
+        ContextCompat.registerReceiver(
+            this,
             receiver,
             IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
-            Context.RECEIVER_NOT_EXPORTED
+            ContextCompat.RECEIVER_NOT_EXPORTED
         )
         Log.d(TAG, "Registered ACTION_AUDIO_BECOMING_NOISY receiver")
     }

@@ -153,6 +153,9 @@ class ConnectionCoordinator(
     private val connectivityManager: ConnectivityManager? =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
+    /** What was handed to the ConnectivityManager: [networkCallback] or, on API 24-25, its relay. */
+    private var registeredNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             Log.d(TAG, "Network available: handle=${network.networkHandle} (last=${lastNetwork?.networkHandle})")
@@ -294,6 +297,7 @@ class ConnectionCoordinator(
             // On the main thread, like close() and the event collectors, so the
             // callback state is only ever touched from one thread.
             val handler = Handler(Looper.getMainLooper())
+            registeredNetworkCallback = networkCallback
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     // The best network with internet that is not a VPN (the
@@ -303,11 +307,17 @@ class ConnectionCoordinator(
                         .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                         .build()
                     cm.registerBestMatchingNetworkCallback(request, networkCallback, handler)
-                } else {
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     // The app's default network. Under a VPN that is the VPN,
                     // which these versions then see alone: nothing of the
                     // network under it reaches the callback.
                     cm.registerDefaultNetworkCallback(networkCallback, handler)
+                } else {
+                    // API 24-25: no Handler overload. The callback runs on the
+                    // framework's thread, so it is relayed to the main thread.
+                    val relay = MainThreadNetworkCallback(networkCallback, handler)
+                    registeredNetworkCallback = relay
+                    cm.registerDefaultNetworkCallback(relay)
                 }
                 Log.d(TAG, "Network callback registered")
             } catch (e: Exception) {
@@ -326,7 +336,8 @@ class ConnectionCoordinator(
         validationLossJob?.cancel()
         validationLossJob = null
         try {
-            connectivityManager?.unregisterNetworkCallback(networkCallback)
+            registeredNetworkCallback?.let { connectivityManager?.unregisterNetworkCallback(it) }
+            registeredNetworkCallback = null
             Log.d(TAG, "Network callback unregistered")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to unregister network callback", e)
@@ -443,5 +454,30 @@ class ConnectionCoordinator(
         ConnectionType.LOCAL -> server.local != null
         ConnectionType.REMOTE -> server.remote != null
         ConnectionType.PROXY -> server.proxy != null
+    }
+}
+
+/**
+ * Relays a [ConnectivityManager.NetworkCallback] to [handler]'s thread. For API
+ * 24-25, where registerDefaultNetworkCallback has no Handler overload.
+ */
+private class MainThreadNetworkCallback(
+    private val target: ConnectivityManager.NetworkCallback,
+    private val handler: Handler,
+) : ConnectivityManager.NetworkCallback() {
+    override fun onAvailable(network: Network) {
+        handler.post { target.onAvailable(network) }
+    }
+
+    override fun onLost(network: Network) {
+        handler.post { target.onLost(network) }
+    }
+
+    override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+        handler.post { target.onCapabilitiesChanged(network, capabilities) }
+    }
+
+    override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+        handler.post { target.onLinkPropertiesChanged(network, linkProperties) }
     }
 }

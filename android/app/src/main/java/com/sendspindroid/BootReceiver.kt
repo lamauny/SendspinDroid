@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -60,7 +61,7 @@ class BootReceiver : BroadcastReceiver() {
                 postResumeNotification(context, serviceIntent, context.getString(R.string.boot_tap_to_listen))
             } else {
                 Log.i(TAG, "Auto-start on boot: waiting for a server to connect")
-                context.startForegroundService(serviceIntent)
+                ContextCompat.startForegroundService(context, serviceIntent)
             }
             return
         }
@@ -81,11 +82,7 @@ class BootReceiver : BroadcastReceiver() {
             postResumeNotification(context, serviceIntent, "Tap to connect to ${defaultServer.name}")
         } else {
             Log.i(TAG, "Auto-start on boot: connecting to ${defaultServer.name}")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(serviceIntent)
-            } else {
-                context.startService(serviceIntent)
-            }
+            ContextCompat.startForegroundService(context, serviceIntent)
         }
     }
 
@@ -98,6 +95,7 @@ class BootReceiver : BroadcastReceiver() {
      * Silently no-ops if the user has revoked POST_NOTIFICATIONS on
      * Android 13+; the user will need to manually open the app.
      */
+    @RequiresApi(Build.VERSION_CODES.O) // PendingIntent.getForegroundService; only called on API 35+
     private fun postResumeNotification(
         context: Context,
         serviceIntent: Intent,

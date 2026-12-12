@@ -60,11 +60,11 @@ android {
         applicationId = "com.sendspindroid"
 
         // minSdk: Minimum Android version supported
-        // API 26 = Android 8.0 Oreo (Aug 2017)
-        // Covers ~95% of active devices as of 2024
-        // Chosen for: AudioTrack improvements, better background execution
-        // TODO 2025: Consider raising to API 29 (Android 10) for security
-        minSdk = 26
+        // API 24 = Android 7.0 Nougat (backport from 26). APIs added in 26
+        // (notification channels, AudioFocusRequest, java.util.Base64,
+        // low-latency AudioTrack, ...) are guarded or replaced by compat code;
+        // java.time & co. come from core library desugaring below.
+        minSdk = 24
 
         // targetSdk 36 = Android 16
         targetSdk = 36
@@ -129,6 +129,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+        // minSdk 24: backports java.time, java.util.function/stream extras, etc.
+        // for this app and for its libraries (Ktor, BouncyCastle) on API 24-25.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     // Kotlin compiler options are configured via kotlin { jvmToolchain(21) } above
@@ -305,4 +308,6 @@ dependencies {
     // Instrumented tests (emulator-based)
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

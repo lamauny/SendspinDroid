@@ -25,7 +25,13 @@ actual object Platform {
         }
         return value
     }
+    // java.util.Base64 is API 26+; Kotlin's decoder with optional padding
+    // accepts what java.util.Base64.getDecoder() accepts.
     actual fun base64Decode(input: String): ByteArray =
-        java.util.Base64.getDecoder().decode(input)
+        base64Decoder.decode(input)
+
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    private val base64Decoder =
+        kotlin.io.encoding.Base64.withPadding(kotlin.io.encoding.Base64.PaddingOption.PRESENT_OPTIONAL)
     actual fun manufacturer(): String = Build.MANUFACTURER
 }

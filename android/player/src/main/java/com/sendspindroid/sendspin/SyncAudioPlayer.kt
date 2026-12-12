@@ -135,7 +135,13 @@ private fun defaultSinkFactory(
         )
         .setBufferSizeInBytes(bufferSize)
         .setTransferMode(AudioTrack.MODE_STREAM)
-        .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+        .apply {
+            // API 26+. On 24-25 the track takes the default (normal) path;
+            // sync correction does not depend on the fast mixer.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+            }
+        }
         .build()
     return AudioTrackSink(track, bytesPerFrame)
 }
