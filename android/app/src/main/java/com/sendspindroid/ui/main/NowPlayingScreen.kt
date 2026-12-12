@@ -1,5 +1,8 @@
 package com.sendspindroid.ui.main
 
+import android.content.Context
+import android.graphics.Point
+import android.view.WindowManager
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -356,16 +360,18 @@ private fun NowPlayingPortrait(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Album Art: the height the rest leaves, up to 70% of the width
+            // Album Art: 2/3 of the screen's short side, as in landscape, or
+            // less when the width or the height the rest leaves is smaller
             Box(
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .fillMaxWidth(0.7f),
+                    .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
                 AlbumArtCard(
                     artworkSource = artworkSource,
-                    isBuffering = isBuffering
+                    isBuffering = isBuffering,
+                    maxWidth = rememberAlbumArtTarget()
                 )
             }
 
@@ -521,15 +527,15 @@ private fun NowPlayingLandscape(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Album Art (square, as tall as the screen allows). The
-            // controls keep LANDSCAPE_CONTROLS_MIN_WIDTH, or 60% of a window
-            // that is barely wider than it is tall; no fixed cap, so a tablet
-            // gets art of nearly its full height.
+            // Left: Album Art, 2/3 of the screen's short side as in portrait,
+            // or less when the height is smaller or the controls would get
+            // under LANDSCAPE_CONTROLS_MIN_WIDTH (60% of a window that is
+            // barely wider than it is tall)
             AlbumArtCard(
                 artworkSource = artworkSource,
                 isBuffering = isBuffering,
                 modifier = Modifier.fillMaxHeight(),
-                maxWidth = landscapeArtSize(width, height)
+                maxWidth = landscapeArtSize(width, height, rememberAlbumArtTarget())
             )
 
             Spacer(modifier = Modifier.width(LANDSCAPE_ART_GAP))
@@ -913,13 +919,40 @@ private val LANDSCAPE_CONTROLS_MIN_WIDTH = 360.dp
 /** Gap between the art and the controls in the landscape layout. */
 private val LANDSCAPE_ART_GAP = 24.dp
 
+/** Album art side, as a share of the screen's short side, in both orientations. */
+internal const val ALBUM_ART_SHORT_SIDE_FRACTION = 2f / 3f
+
 /**
- * Side of the square album art in the landscape layout: the full height
- * available, unless that leaves the controls less than
+ * Side of the square album art in the landscape layout: [target], unless the
+ * height is smaller or the controls would get less than
  * [LANDSCAPE_CONTROLS_MIN_WIDTH]; never less than 40% of the width.
  */
-internal fun landscapeArtSize(width: Dp, height: Dp): Dp =
-    minOf(height, maxOf(width * 0.4f, width - LANDSCAPE_ART_GAP - LANDSCAPE_CONTROLS_MIN_WIDTH))
+internal fun landscapeArtSize(width: Dp, height: Dp, target: Dp): Dp =
+    minOf(target, height, maxOf(width * 0.4f, width - LANDSCAPE_ART_GAP - LANDSCAPE_CONTROLS_MIN_WIDTH))
+
+/**
+ * Target side of the album art: [ALBUM_ART_SHORT_SIDE_FRACTION] of the whole
+ * screen's short side, system bars included, so it is the same size in
+ * portrait and in landscape. The layouts shrink it when it does not fit.
+ */
+@Composable
+private fun rememberAlbumArtTarget(): Dp {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    return remember(configuration, density) {
+        val real = Point()
+        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+        @Suppress("DEPRECATION") // getRealSize: the only way to the full screen on API 24-29
+        windowManager?.defaultDisplay?.getRealSize(real)
+        val shortSide = if (real.x > 0 && real.y > 0) {
+            with(density) { minOf(real.x, real.y).toDp() }
+        } else {
+            minOf(configuration.screenWidthDp, configuration.screenHeightDp).dp
+        }
+        shortSide * ALBUM_ART_SHORT_SIDE_FRACTION
+    }
+}
 
 // ============================================================================
 // Previews
