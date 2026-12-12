@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.sendspindroid.model.AppConnectionState
 import com.sendspindroid.ui.adaptive.FormFactor
@@ -19,6 +20,7 @@ import com.sendspindroid.ui.main.MainActivityViewModel
 import com.sendspindroid.ui.main.NowPlayingScreen
 import com.sendspindroid.ui.main.PlaybackState
 import com.sendspindroid.ui.main.controlsFormFactor
+import com.sendspindroid.ui.main.landscapeArtSize
 import com.sendspindroid.ui.theme.SendSpinTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -150,6 +152,18 @@ class NowPlayingFitTest {
             it.performScrollTo()
             assertOnScreen(it)
         }
+    }
+
+    @Test
+    fun `landscape art takes the full height on a tablet, not on a narrow window`() {
+        // Nexus 9 on its side, less the app's bars and the layout's padding
+        assertEquals(584f, landscapeArtSize(976.dp, 584.dp).value, 0.01f)
+        // A phone on its side: the height still decides
+        assertEquals(298f, landscapeArtSize(945.dp, 298.dp).value, 0.01f)
+        // Barely wider than tall: the controls keep 60% of the width
+        assertEquals(194.8f, landscapeArtSize(487.dp, 393.dp).value, 0.01f)
+        // In between: the controls keep their 360dp
+        assertEquals(368f, landscapeArtSize(752.dp, 652.dp).value, 0.01f)
     }
 
     @Test
