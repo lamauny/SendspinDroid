@@ -24,16 +24,22 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The coordinator's network callback, driven as ConnectivityManager would:
  * which networks it follows and which link changes it reports.
  *
- * Build.VERSION.SDK_INT is 0 in a local unit test, so the coordinator takes
- * its below-API-31 registration here; ConnectionCoordinatorRegistrationTest
- * covers the other.
+ * Run at API 30, where the coordinator registers for the default network
+ * with a Handler (API 26-30). A plain local test would see SDK_INT 0 and take
+ * the API 24-25 path instead; ConnectionCoordinatorRegistrationTest covers
+ * API 31+, ConnectionCoordinatorLegacyRegistrationTest API 24-25.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [30])
 class ConnectionCoordinatorNetworkCallbackTest {
 
     private val callback = slot<ConnectivityManager.NetworkCallback>()
@@ -126,7 +132,7 @@ class ConnectionCoordinatorNetworkCallbackTest {
         verify(exactly = 0) {
             connectivityManager.registerNetworkCallback(any<NetworkRequest>(), any<ConnectivityManager.NetworkCallback>())
         }
-        verify(exactly = 0) { connectivityManager.registerBestMatchingNetworkCallback(any(), any(), any()) }
+        // registerBestMatchingNetworkCallback (API 31) does not exist at this API level
 
         coordinator.close()
         verify { connectivityManager.unregisterNetworkCallback(callback.captured) }

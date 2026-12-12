@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sendspindroid.R
@@ -520,16 +521,18 @@ private fun NowPlayingLandscape(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Album Art (square, full height), leaving the controls at
-            // least 60% of a window that is barely wider than it is tall
+            // Left: Album Art (square, as tall as the screen allows). The
+            // controls keep LANDSCAPE_CONTROLS_MIN_WIDTH, or 60% of a window
+            // that is barely wider than it is tall; no fixed cap, so a tablet
+            // gets art of nearly its full height.
             AlbumArtCard(
                 artworkSource = artworkSource,
                 isBuffering = isBuffering,
                 modifier = Modifier.fillMaxHeight(),
-                maxWidth = minOf(320.dp, width * 0.4f)
+                maxWidth = landscapeArtSize(width, height)
             )
 
-            Spacer(modifier = Modifier.width(24.dp))
+            Spacer(modifier = Modifier.width(LANDSCAPE_ART_GAP))
 
             // Right: Track Info + Controls, centred, scrolling when they do
             // not fit. The minimum height gives the centring room to work in
@@ -903,6 +906,20 @@ internal fun controlsFormFactor(formFactor: FormFactor, compactHeight: Boolean):
     }
 
 private val COMPACT_HEIGHT = 480.dp
+
+/** Width the landscape controls column keeps beside the art, when the window allows it. */
+private val LANDSCAPE_CONTROLS_MIN_WIDTH = 360.dp
+
+/** Gap between the art and the controls in the landscape layout. */
+private val LANDSCAPE_ART_GAP = 24.dp
+
+/**
+ * Side of the square album art in the landscape layout: the full height
+ * available, unless that leaves the controls less than
+ * [LANDSCAPE_CONTROLS_MIN_WIDTH]; never less than 40% of the width.
+ */
+internal fun landscapeArtSize(width: Dp, height: Dp): Dp =
+    minOf(height, maxOf(width * 0.4f, width - LANDSCAPE_ART_GAP - LANDSCAPE_CONTROLS_MIN_WIDTH))
 
 // ============================================================================
 // Previews

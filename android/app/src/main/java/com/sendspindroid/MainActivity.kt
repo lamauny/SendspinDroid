@@ -1051,10 +1051,10 @@ class MainActivity : AppCompatActivity() {
                 defaultServerPinger?.onChargingChanged(isCharging)
             }
         }
-        registerReceiver(chargingReceiver, IntentFilter().apply {
+        ContextCompat.registerReceiver(this, chargingReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
-        }, Context.RECEIVER_NOT_EXPORTED)
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         Log.d(TAG, "DefaultServerPinger initialized")
     }

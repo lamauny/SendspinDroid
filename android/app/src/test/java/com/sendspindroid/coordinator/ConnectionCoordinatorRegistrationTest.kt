@@ -27,7 +27,8 @@ import org.robolectric.annotation.Config
 /**
  * On API 31 and up the coordinator follows the best network that is not a
  * VPN, so Wi-Fi under a VPN is still seen. ConnectionCoordinatorNetworkCallbackTest
- * covers the registration below API 31 and what the callback does.
+ * covers the API 26-30 registration and what the callback does,
+ * ConnectionCoordinatorLegacyRegistrationTest the API 24-25 one.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
