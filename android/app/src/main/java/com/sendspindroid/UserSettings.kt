@@ -59,6 +59,7 @@ object UserSettings {
     const val KEY_PREFERRED_CODEC = "preferred_codec"
     const val KEY_FULL_SCREEN_MODE = "full_screen_mode"
     const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    const val KEY_WAKE_SCREEN_ON_PLAYBACK = "wake_screen_on_playback"
     const val KEY_HIGH_POWER_MODE = "high_power_mode"
     const val KEY_LAYOUT_MODE = "layout_mode"
     const val KEY_THEME_MODE = "theme_mode"
@@ -524,6 +525,13 @@ object UserSettings {
      */
     val keepScreenOn: Boolean
         get() = prefs?.getBoolean(KEY_KEEP_SCREEN_ON, false) ?: false
+
+    /**
+     * Whether the screen turns on and the app comes to the front when the
+     * server starts playback, over the lock screen if there is one.
+     */
+    val wakeScreenOnPlayback: Boolean
+        get() = prefs?.getBoolean(KEY_WAKE_SCREEN_ON_PLAYBACK, false) ?: false
 
     /**
      * Whether High Power Mode is enabled.

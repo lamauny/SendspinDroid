@@ -122,6 +122,7 @@ fun SettingsScreen(
     val lastPairingOutcome by viewModel.lastPairingOutcome.collectAsStateWithLifecycle()
     val fullscreenMode by viewModel.fullscreenMode.collectAsStateWithLifecycle()
     val keepScreenOn by viewModel.keepScreenOn.collectAsStateWithLifecycle()
+    val wakeScreenOnPlayback by viewModel.wakeScreenOnPlayback.collectAsStateWithLifecycle()
     val layoutMode by viewModel.layoutMode.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val serverColors by viewModel.serverColors.collectAsStateWithLifecycle()
@@ -224,6 +225,12 @@ fun SettingsScreen(
                 summary = stringResource(R.string.pref_keep_screen_on_summary),
                 checked = keepScreenOn,
                 onCheckedChange = { viewModel.setKeepScreenOn(it) }
+            )
+            SwitchPreference(
+                title = stringResource(R.string.pref_wake_screen_on_playback_title),
+                summary = stringResource(R.string.pref_wake_screen_on_playback_summary),
+                checked = wakeScreenOnPlayback,
+                onCheckedChange = { viewModel.setWakeScreenOnPlayback(it) }
             )
             if (!isTv) {
                 SegmentedButtonPreference(

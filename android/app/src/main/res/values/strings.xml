@@ -113,6 +113,8 @@
     <string name="pref_full_screen_summary">Hide status bar and navigation bar. Swipe from edges to reveal.</string>
     <string name="pref_keep_screen_on_title">Keep Screen On</string>
     <string name="pref_keep_screen_on_summary">Prevent screen from dimming while audio is playing</string>
+    <string name="pref_wake_screen_on_playback_title">Wake Screen on Playback</string>
+    <string name="pref_wake_screen_on_playback_summary">Turn the screen on and show SendSpinDroid, over the lock screen, when playback starts</string>
     <string name="pref_layout_mode_title">Layout Mode</string>
     <string name="pref_layout_mode_summary">Override automatic layout detection for specialized displays</string>
     <string name="pref_layout_mode_auto">Auto</string>

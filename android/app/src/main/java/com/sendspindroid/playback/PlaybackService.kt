@@ -1340,6 +1340,12 @@ class PlaybackService : MediaLibraryService() {
                             engine.applyServerPlayback(newPlaybackState)
                             sendSpinPlayer?.setSyncAudioPlayer(engine.hostPlayer)
                             acquirePlaybackLocks()
+                            // Only when playback starts, not on every update while playing
+                            if (currentState.playbackState != PlaybackStateType.PLAYING &&
+                                UserSettings.wakeScreenOnPlayback
+                            ) {
+                                PlaybackScreenWaker.wake(this@PlaybackService)
+                            }
                         }
                         else -> { /* No action needed */ }
                     }

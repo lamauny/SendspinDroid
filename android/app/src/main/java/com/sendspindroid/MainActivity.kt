@@ -185,6 +185,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+        /** Set by PlaybackScreenWaker: playback started, show over the lock screen. */
+        const val EXTRA_WAKE_FOR_PLAYBACK = "com.sendspindroid.extra.WAKE_FOR_PLAYBACK"
         // Delay before auto-connecting to default server (allows UI to render)
         private const val DEFAULT_SERVER_AUTO_CONNECT_DELAY_MS = 1_000L
         // SharedPreferences keys
@@ -378,6 +380,10 @@ class MainActivity : AppCompatActivity() {
 
         // Initialize UserSettings for accessing user preferences
         UserSettings.initialize(this)
+
+        // Started by the service because playback began: show over the lock screen
+        applyWakeForPlayback(intent)
+
         UserSettings.chooseConnectionModeOnce(UnifiedServerRepository.getDefaultServer() != null)
         composeSearching.value = UserSettings.searchForServers
 
@@ -501,6 +507,40 @@ class MainActivity : AppCompatActivity() {
             controller.hide(WindowInsetsCompat.Type.systemBars())
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    /**
+     * Turns the screen on and shows this activity over the lock screen (not
+     * dismissing it) when [PlaybackScreenWaker] started it for playback.
+     */
+    private fun applyWakeForPlayback(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_WAKE_FOR_PLAYBACK, false) != true) return
+        // Once only: a recreated activity (rotation) gets the same intent again
+        intent.removeExtra(EXTRA_WAKE_FOR_PLAYBACK)
+        AppLog.App.i("Woken for playback: showing over the lock screen")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            )
+        }
+    }
+
+    private fun clearWakeForPlayback() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(false)
+            setTurnScreenOn(false)
+        } else {
+            @Suppress("DEPRECATION")
+            window.clearFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            )
         }
     }
 
@@ -727,6 +767,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Over the lock screen only for the playback that woke us: from the
+        // next time the screen goes off, the lock screen covers the app again
+        clearWakeForPlayback()
         // Notify pinger of background state for adaptive intervals
         defaultServerPinger?.onForegroundChanged(false)
     }
@@ -758,6 +801,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        applyWakeForPlayback(intent)
         // Re-sync UI state with MediaController
         syncUIWithPlayerState()
     }
