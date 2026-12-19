@@ -69,19 +69,29 @@ jobs:
     - name: Check signing availability
       env:
         KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: |
-        if [ -n "$KEYSTORE_BASE64" ]; then
+        if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
           echo "SIGNING_ENABLED=true" >> $GITHUB_ENV
         else
           echo "SIGNING_ENABLED=false" >> $GITHUB_ENV
-          echo "::warning::Keystore secret not configured -- building unsigned"
+          echo "::warning::Signing secrets incomplete (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) -- building unsigned"
         fi
 
     - name: Decode keystore
       if: env.SIGNING_ENABLED == 'true'
       env:
         KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-      run: echo "$KEYSTORE_BASE64" | base64 -d > app/release.keystore
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      run: |
+        echo "$KEYSTORE_BASE64" | base64 -d > app/release.keystore
+        if ! keytool -list -keystore app/release.keystore -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null; then
+          echo "::error::KEYSTORE_BASE64 does not decode to a keystore holding KEY_ALIAS with KEYSTORE_PASSWORD (encode it with: base64 -w0 release.keystore)"
+          exit 1
+        fi
 
     - name: Build signed release (APK + AAB)
       if: env.SIGNING_ENABLED == 'true'
