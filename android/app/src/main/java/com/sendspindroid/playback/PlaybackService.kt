@@ -20,6 +20,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -463,6 +464,8 @@ class PlaybackService : MediaLibraryService() {
         // - Refresh every 20 minutes during active playback to keep it alive
         // - This is safer than a 10-hour timeout with no refresh
         private const val WAKE_LOCK_TIMEOUT_MS = 30 * 60 * 1000L  // 30 minutes
+        // One wake per playback start, though the state comes in two messages
+        private const val PLAYBACK_WAKE_GUARD_MS = 5_000L
         private const val WAKE_LOCK_REFRESH_INTERVAL_MS = 20 * 60 * 1000L  // 20 minutes
 
         // Debug logging interval (1 sample per second)
@@ -1291,6 +1294,7 @@ class PlaybackService : MediaLibraryService() {
                     sendSpinPlayer?.updatePlayWhenReadyFromServer(true)
                     engine.applyServerPlayback(newState)
                     acquirePlaybackLocks()
+                    onServerPlaybackMaybeStarted(_playbackState.value.playbackState)
                 }
 
                 _playbackState.value = _playbackState.value.copy(playbackState = newState)
@@ -1340,12 +1344,7 @@ class PlaybackService : MediaLibraryService() {
                             engine.applyServerPlayback(newPlaybackState)
                             sendSpinPlayer?.setSyncAudioPlayer(engine.hostPlayer)
                             acquirePlaybackLocks()
-                            // Only when playback starts, not on every update while playing
-                            if (currentState.playbackState != PlaybackStateType.PLAYING &&
-                                UserSettings.wakeScreenOnPlayback
-                            ) {
-                                PlaybackScreenWaker.wake(this@PlaybackService)
-                            }
+                            onServerPlaybackMaybeStarted(currentState.playbackState)
                         }
                         else -> { /* No action needed */ }
                     }
@@ -2756,6 +2755,27 @@ class PlaybackService : MediaLibraryService() {
      * forget our pause-for-a-call once someone else has changed playback, so the
      * end of the call does not resume over their choice.
      */
+    /** When the screen was last woken for playback (elapsedRealtime), 0 if never. */
+    private var lastPlaybackWakeAt = 0L
+
+    /**
+     * The server reports playing, coming from [previous]. Wakes the screen
+     * (setting "Wake Screen on Playback") when that is a start: the state
+     * arrives in both server/state and group/update, whichever comes first
+     * sees the change, and the other is absorbed by the time guard.
+     */
+    private fun onServerPlaybackMaybeStarted(previous: PlaybackStateType) {
+        if (previous == PlaybackStateType.PLAYING) return
+        if (!UserSettings.wakeScreenOnPlayback) {
+            Log.d(TAG, "Playback started ($previous -> PLAYING); waking the screen is off in settings")
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (lastPlaybackWakeAt != 0L && now - lastPlaybackWakeAt < PLAYBACK_WAKE_GUARD_MS) return
+        lastPlaybackWakeAt = now
+        PlaybackScreenWaker.wake(this)
+    }
+
     private fun noteServerPlaybackState(newState: PlaybackStateType) {
         val previous = _playbackState.value.playbackState
         if (pausedForCall && AudioInterruptionPolicy.callPauseSuperseded(previous, newState)) {
